@@ -13,7 +13,7 @@ from worlds.Files import APPatchExtension, APProcedurePatch, APTokenMixin, APTok
 from .data import Data
 from .randomizers import EnemyRando, Palettes
 from .Items import legacy_stage_names
-from .Locations import shop_location_names
+from .Locations import location_data_table, location_name_groups, shop_location_names, stage_names
 
 # Zero 2 Data locations to copy from player's ROM.
 LEGACY = json.loads(pkgutil.get_data(__package__, "data/legacy.json"))
@@ -272,6 +272,39 @@ def shop_item_records(world: "MMZero3World") -> bytes:
     return bytes(out)
 
 
+# Information for the results screen.
+TALLY_GROUPS = {
+    "Secret Disks": Data.AP_TALLY_DISK,
+    "Cyber Elves": Data.AP_TALLY_DISK,
+    "Itemsanity": Data.AP_TALLY_ITEM,
+    "Subtanks": Data.AP_TALLY_ITEM,
+    "1-UPs": Data.AP_TALLY_LIFE,
+    "Stage Clears": Data.AP_TALLY_BOSS,
+    "Minibosses": Data.AP_TALLY_BOSS,
+    "Refights": Data.AP_TALLY_BOSS,
+}
+
+
+def tally_stage(region: str):
+    if region in stage_names:
+        return stage_names.index(region)
+    if region == "Abandoned Research Laboratory":
+        return len(stage_names)
+    if region in legacy_stage_names:
+        return Data.AP_TALLY_LEGACY + legacy_stage_names.index(region)
+    return None
+
+
+def tally_table(world: "MMZero3World") -> bytes:
+    table = bytearray([Data.AP_TALLY_NONE]) * Data.TALLY_COUNT
+    for location in world.multiworld.get_locations(world.player):
+        stage = tally_stage(location_data_table[location.name].region)
+        kind = next((k for group, k in TALLY_GROUPS.items() if location.name in location_name_groups[group]), None)
+        if location.address is not None and stage is not None and kind is not None:
+            table[location.address] = (kind << Data.AP_TALLY_KIND_SHIFT) | stage
+    return bytes(table)
+
+
 def write_tokens(world: "MMZero3World", patch: MMZero3ProcedurePatch) -> None:
     """Write this seed's settings over ApSeedConfig in the ROM.
 
@@ -295,6 +328,7 @@ def write_tokens(world: "MMZero3World", patch: MMZero3ProcedurePatch) -> None:
         u8  airSpinSlash;
         u8  slotImport[15];
         u8  requiredStages;
+        u16 totalChecks;
     };
 
     slotImport is the legacy stage in each Zero 3 stage's slot.
@@ -302,7 +336,9 @@ def write_tokens(world: "MMZero3World", patch: MMZero3ProcedurePatch) -> None:
     Theres also gApShopPrices, one u16 for each shop slot: 
     Represents the price of that slot, or 0 for a slot this seed does not let you purchase from.
 
-    And gApShopItems, one record for each shop slot, saying what is in it.
+    gApShopItems, one record for each shop slot, saying what is in it.
+
+    And gApTally, the results screen's count of each stage's checks for the player.
     """
     starting_weapons = 0
     for name in world.starting_weapons:
@@ -311,6 +347,7 @@ def write_tokens(world: "MMZero3World", patch: MMZero3ProcedurePatch) -> None:
     values = {
         "requiredDisks": world.required_disk_count,
         "requiredStages": world.required_stage_count,
+        "totalChecks": sum(1 for location in world.multiworld.get_locations(world.player) if location.address is not None),
         "startingWeapons": starting_weapons,
         "exSkillRank": world.options.ex_skill_rank.value,
         "itemsanity": 1 if world.options.itemsanity.value else 0,
@@ -350,6 +387,7 @@ def write_tokens(world: "MMZero3World", patch: MMZero3ProcedurePatch) -> None:
     patch.write_token(APTokenTypes.WRITE, Data.SHOP_PRICES_ROM_OFFSET, bytes(prices))
 
     patch.write_token(APTokenTypes.WRITE, Data.SHOP_ITEMS_ROM_OFFSET, shop_item_records(world))
+    patch.write_token(APTokenTypes.WRITE, Data.TALLY_ROM_OFFSET, tally_table(world))
 
     if world.enemies:
         for offset, data in EnemyRando.writes(world.enemies):
