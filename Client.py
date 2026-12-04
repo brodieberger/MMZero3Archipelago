@@ -65,7 +65,7 @@ class MMZero3Client(BizHawkClient):
         # DeathLink
         self.death_link = False
         self.pending_death_link = False
-        self.death_count_seen = None    # last gAp.deathCount; None until the mailbox is live
+        self.death_count_seen = None    # last gAp.deathCount read
 
     async def validate_rom(self, ctx: "BizHawkClientContext") -> bool:
         try:
@@ -79,6 +79,11 @@ class MMZero3Client(BizHawkClient):
         ctx.items_handling = 0b111
         ctx.want_slot_data = True
         return True
+
+    async def set_auth(self, ctx: "BizHawkClientContext") -> None:
+        offset, size = Data.SEED_CONFIG_FIELDS["playerName"]
+        name = (await bizhawk.read(ctx.bizhawk_ctx, [(Data.SEED_CONFIG_ROM_OFFSET + offset, size, "ROM")]))[0]
+        ctx.auth = name.rstrip(b"\0").decode("utf-8") or None
 
     async def game_watcher(self, ctx: "BizHawkClientContext") -> None:
         """If you are searching through the code to understand how it works, I would start here!
@@ -171,17 +176,14 @@ class MMZero3Client(BizHawkClient):
         }
 
     async def handle_checked_locations(self, ctx: "BizHawkClientContext") -> None:
-        """Forward every newly set bit of gAp.checkedLocations to the server.
-
-        Game -> client only: one bit per location ID, set by the ROM and never cleared.
-        """
+        """Send newly checked locations (gAp.checkedLocations) to the server."""
         checked_bits = (await bizhawk.read(ctx.bizhawk_ctx, [
             (Data.CHECKED_LOCATIONS, Data.CHECKED_LOCATIONS_COUNT, WRAM),
         ]))[0]
 
         newly_checked_locations = []
         for location_id in range(len(checked_bits) * 8):
-            # 8 locations per byte: >> 3 picks the byte, & 7 the bit inside it. Each bit is one location found in theg ame.
+            # 8 locations in one byte: >> 3 selects byte, & 7 the bit. Each bit is one location found in theg ame.
             if not checked_bits[location_id >> 3] & (1 << (location_id & 7)):
                 continue
             if location_id in self.locations_reported:
@@ -214,7 +216,7 @@ class MMZero3Client(BizHawkClient):
         if self.starting_weapons is None:
             return
 
-        # Both are positions in the 16-slot ring buffer, not counts of items.
+        # Indexes into the ring buffer
         next_slot_to_write = mailbox["inbox_write_index"]
         next_slot_the_game_will_read = mailbox["inbox_read_index"]
 
@@ -222,10 +224,9 @@ class MMZero3Client(BizHawkClient):
         if items_sitting_in_inbox < 0:
             items_sitting_in_inbox += Data.ITEM_INBOX_COUNT
 
-        # The client keeps no counter of its own; it reads its position back out of the game.
         items_the_game_already_has = mailbox["items_applied"] + items_sitting_in_inbox
 
-        # One slot is always left free, so equal indices can only mean empty.
+        # One slot needs to be free, for deciding if it is empty.
         free_inbox_slots = Data.ITEM_INBOX_COUNT - 1 - items_sitting_in_inbox
 
         first_item_to_send = items_the_game_already_has
@@ -354,7 +355,6 @@ class MMZero3Client(BizHawkClient):
         """
         Hint the shop slots the player pressed SELECT on.
         WIP the shop only has one set of items unlocked from the start, this will be updated later.
-
         """
         asked = mailbox["shop_hinted"]
         hinted = [Data.AP_SHOP_LOCATION_FIRST + slot for slot in range(len(asked) * 8)
@@ -366,9 +366,10 @@ class MMZero3Client(BizHawkClient):
             await ctx.send_msgs([{"cmd": "LocationScouts", "locations": new_hints, "create_as_hint": 2}])
 
     async def handle_collected_pickups(self, ctx: "BizHawkClientContext") -> None:
-        """Keep the game's RAM synced with the locations the server says are checked.
+        """
+        Keep the game's RAM synced with the locations the server says are checked.
 
-        Stops pickups from respawning
+        Stops pickups from respawning, among other things.
         """
         collected_disks, taken_byte = await bizhawk.read(ctx.bizhawk_ctx, [
             (SAVE_DISK_ADDR, Data.AP_DISK_BYTES, WRAM),

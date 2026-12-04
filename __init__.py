@@ -6,7 +6,7 @@ from BaseClasses import Region, Tutorial
 from Options import OptionError
 from worlds.AutoWorld import WebWorld, World
 from worlds.generic.Rules import add_rule
-from .Items import (MMZero3Item, disk_cut_tier, item_data_table, item_name_groups, item_table, legacy_stage_names,
+from .Items import (MMZero3Item, item_data_table, item_name_groups, item_table, legacy_stage_names,
                     stage_names, weapon_names)
 from .Locations import MMZero3Location, location_data_table, location_name_groups, location_table, locked_locations
 from .Options import LegacyStages, MMZero3Options, mmzero3_option_groups
@@ -63,7 +63,6 @@ class MMZero3World(World):
     required_stage_count: int
 
     def generate_early(self) -> None:
-        self.roll_shop_prices()
         self.roll_palettes()
         difficulty = (1.0, 1.5, 2.0)[self.options.enemy_difficulty.value]
         self.enemies = EnemyRando.randomize(self.random, difficulty) \
@@ -79,6 +78,7 @@ class MMZero3World(World):
             self.starting_weapons = set(passthrough["starting_weapons"])
             self.options.randomize_enemies.value = passthrough.get("randomize_enemies", 0)
             self.slot_stages = passthrough["slot_stages"]
+            self.options.shop_slots.value = passthrough["shop_slots"]
             self.required_disk_count = passthrough["required_disk_count"]
             self.required_stage_count = passthrough["required_stage_count"]
         else:
@@ -87,19 +87,31 @@ class MMZero3World(World):
             if not self.starting_weapons:
                 self.starting_weapons = {self.random.choice(weapon_names)}
             self.slot_stages = self.roll_slot_stages()
-            self.required_disk_count = self.disks_in_seed() * self.options.required_secret_disks.value // 100
+            short = len(self.pool_names()) - self.free_location_count()
+            if short > 0:
+                self.options.shop_slots.value += short
+                if self.options.shop_slots.value > Data.AP_SHOP_SLOTS_MAX:
+                    raise OptionError(
+                        f"Mega Man Zero 3 ({self.player_name}): {short} more items than locations, more than "
+                        f"the shop has room for. Turn on itemsanity or extra_life_sanity, or shuffle in fewer "
+                        f"Zero 2 stages.")
+                logging.warning(f"Mega Man Zero 3 ({self.player_name}): {short} more items than locations, so "
+                                f"Cerveau's shop now has {self.options.shop_slots.value} slots.")
+            self.required_disk_count = 180 * self.options.required_secret_disks.value // 100
             self.required_stage_count = len(self.stages()) * self.options.required_stage_clears.value // 100
 
         # If it is your only weapon, add another Shield Boomerang so you can actually attack.
         if self.starting_weapons == {"Shield Boomerang"}:
             self.multiworld.push_precollected(self.create_item("Progressive Shield Boomerang"))
 
+        self.roll_shop_prices()
+
         # Force the first stage access item to be early local
         first_stage_access = self.random.choice([f"{stage} Access" for stage in self.slot_stages])
         self.multiworld.local_early_items[self.player][first_stage_access] = 1
 
     def roll_slot_stages(self) -> List[str]:
-        """Zero 3's 15 stage slots in order, each holding its own stage or, with shuffle, a Zero 2 one."""
+        """15 stages (excludes final stage). Handles stage shuffle logic."""
         stages = list(stage_names)
         if self.options.legacy_stages != LegacyStages.option_shuffle:
             return stages
@@ -141,20 +153,11 @@ class MMZero3World(World):
                    if not data.locked_item and self.location_region(name))
 
     def pool_names(self) -> List[str]:
-        """Every item the pool always holds, a name per copy: all but the plain disks and the filler."""
+        """Nonfiller items to place."""
         locked_item_names = {data.locked_item for data in locked_locations.values() if data.locked_item}
         return [name for name, item in item_data_table.items()
                 if item.code and item.can_create(self) and name not in locked_item_names
-                and not (name.startswith("Disk ") and disk_cut_tier(int(name[5:8])) is not None)
                 for _ in range(item.count(self))]
-
-    def disks_in_seed(self) -> int:
-        """180 Secret Disks, less the plain ones a full pool has no room for when cut_secret_disks allows it."""
-        if not self.options.cut_secret_disks:
-            return 180
-        plain = sum(1 for disk in range(1, 181) if disk_cut_tier(disk) is not None)
-        room = self.free_location_count() - len(self.pool_names())
-        return 180 - max(0, plain - room)
 
     def starting_level(self, weapon: str) -> int:
         """How far up its chain a weapon starts. 0 means the player does not own it.
@@ -172,26 +175,8 @@ class MMZero3World(World):
 
     def create_items(self) -> None:
         names = self.pool_names()
-        free = self.free_location_count()
-
-        # Plain disks in the order they leave a full pool, shuffled within each tier
-        plain = [name for name in item_data_table
-                 if name.startswith("Disk ") and disk_cut_tier(int(name[5:8])) is not None]
-        self.random.shuffle(plain)
-        plain.sort(key=lambda name: disk_cut_tier(int(name[5:8])))
-        cut = 180 - self.disks_in_seed()
-        if cut:
-            logging.warning(f"Mega Man Zero 3 ({self.player_name}): the item pool is full, so {cut} plain Secret "
-                            f"Disks are left out. More shop_slots, itemsanity or extra_life_sanity bring them back.")
-        names += plain[cut:]
-        if len(names) > free:
-            raise OptionError(
-                f"Mega Man Zero 3 ({self.player_name}): {len(names)} items for {free} locations, "
-                f"{len(names) - free} short. Turn on itemsanity or extra_life_sanity, stock more shop_slots, "
-                f"shuffle in fewer Zero 2 stages, or turn on cut_secret_disks.")
-
         self.multiworld.itempool += [self.create_item(name) for name in names]
-        for _ in range(free - len(names)):
+        for _ in range(self.free_location_count() - len(names)):
             self.multiworld.itempool.append(self.create_item(self.get_filler_item_name()))
 
     def create_regions(self) -> None:
@@ -232,6 +217,7 @@ class MMZero3World(World):
             "required_stage_clears": self.options.required_stage_clears.value,
             "required_stage_count": self.required_stage_count,
             "slot_stages": self.slot_stages,
+            "shop_slots": self.options.shop_slots.value,
             "ex_skill_rank": self.options.ex_skill_rank.value,
             "final_stage_rank": self.options.final_stage_rank.value,
             "starting_weapons": sorted(self.starting_weapons),
