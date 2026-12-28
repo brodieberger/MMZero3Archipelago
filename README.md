@@ -43,7 +43,7 @@ With `legacy_stages` on, your seed also gets all sixteen stages from Mega Man Ze
 
 Requires a Mega Man Zero 2 US ROM in order to pull the necessary data.
 
-The enemy randomizer, randomized palettes and itemsanity are not implemented in the Zero 2 stages yet.
+The enemy randomizer is not implemented in the Zero 2 stages yet.
 
 ## Cerveau Shop
 Cerveau now has a shop, visit it by pressing L or R on his secret disk analysis screen. Items are purchasable by using e-Crystals. Press SELECT on an unbought item to send a hint for it. Prices and amount of items are configurable using YAML options.

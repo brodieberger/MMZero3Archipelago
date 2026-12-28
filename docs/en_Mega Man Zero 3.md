@@ -30,7 +30,7 @@ You need your own Mega Man Zero 2 (USA) ROM to patch a seed with legacy stages. 
 
 Zero 2's forms are also locations: Energy, Erase, Defense, Rise, Power, Active and X are earned through their vanilla game challenges. Proto Form is earned by clearing Yggdrasil.
 
-Enemy Randomizer, Stage Palette Randomizer and Itemsanity are not currently supported for these stages.
+Enemy Randomizer is not currently supported for these stages.
 
 ## What items and locations get shuffled?
 
@@ -42,8 +42,8 @@ Locations:
 - Both sub tanks
 - Cerveau's Recoil Rod and Shield Boomerang
 - Eleven miniboss fights
-- Optionally, the 1-UPs placed in stages, ten in Zero 3's and 21 in Zero 2's (`extra_life_sanity`, on by default)
-- Optionally, the 82 life capsules and E-Crystals placed in stages (`itemsanity`)
+- Optionally, the 1-UPs placed in stages, ten in Zero 3's and 22 in Zero 2's (`extra_life_sanity`, on by default)
+- Optionally, the life capsules and E-Crystals placed in stages, 82 in Zero 3's and 151 in Zero 2's (`itemsanity`)
 - Optionally, the slots in Cerveau's shop (`shop_slots`)
 - Optionally, the legacy stages' locations (`legacy_stages`, see above)
 
