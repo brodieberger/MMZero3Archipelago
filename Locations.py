@@ -717,7 +717,7 @@ location_data_table: Dict[str, MMZero3LocationData] = {
     "Forest of Notus E-Crystal (31): Hidden Ceiling Passage": MMZero3LocationData(region="Forest of Notus", address=891, can_create=legacy_itemsanity_on),
     "Forest of Notus E-Crystal (32): Hidden Ceiling Passage": MMZero3LocationData(region="Forest of Notus", address=892, can_create=legacy_itemsanity_on),
 
-    "Computer Zone 2 Energy (1): Ledge After Cable": MMZero3LocationData(region="Computer Zone 2", address=893, can_create=legacy_itemsanity_on),
+    "Computer Zone 2 Energy (1): Ledge After Pipe": MMZero3LocationData(region="Computer Zone 2", address=893, can_create=legacy_itemsanity_on),
     "Computer Zone 2 Energy (2): Dip in Snowy Slope": MMZero3LocationData(region="Computer Zone 2", address=894, can_create=legacy_itemsanity_on),
     "Computer Zone 2 E-Crystal (1): Bottom of Descent": MMZero3LocationData(region="Computer Zone 2", address=895, can_create=legacy_itemsanity_on),
     "Computer Zone 2 E-Crystal (2): Bottom of Descent": MMZero3LocationData(region="Computer Zone 2", address=896, can_create=legacy_itemsanity_on),
@@ -726,7 +726,7 @@ location_data_table: Dict[str, MMZero3LocationData] = {
     "Crystal Cave E-Crystal (2): Upper Crystal Pillars": MMZero3LocationData(region="Crystal Cave", address=898, can_create=legacy_itemsanity_on),
     "Crystal Cave E-Crystal (3): Upper Crystal Pillars": MMZero3LocationData(region="Crystal Cave", address=899, can_create=legacy_itemsanity_on),
     "Crystal Cave E-Crystal (4): Upper Crystal Pillars": MMZero3LocationData(region="Crystal Cave", address=900, can_create=legacy_itemsanity_on),
-    "Crystal Cave E-Crystal (5): Red Pillar Above Spikes": MMZero3LocationData(region="Crystal Cave", address=901, can_create=legacy_itemsanity_on),
+    "Crystal Cave E-Crystal (5): Upper Crystal Pillars": MMZero3LocationData(region="Crystal Cave", address=901, can_create=legacy_itemsanity_on),
     "Crystal Cave Energy (1): Ledge on Left Cave Wall": MMZero3LocationData(region="Crystal Cave", address=902, can_create=legacy_itemsanity_on),
     "Crystal Cave E-Crystal (6): Behind Golem": MMZero3LocationData(region="Crystal Cave", address=903, can_create=legacy_itemsanity_on),
     "Crystal Cave E-Crystal (7): Behind Golem": MMZero3LocationData(region="Crystal Cave", address=904, can_create=legacy_itemsanity_on),

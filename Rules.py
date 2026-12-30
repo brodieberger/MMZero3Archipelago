@@ -20,7 +20,7 @@ def set_rules(world: "MMZero3World") -> None:
     # Ultimate Form's let you do charge attacks without having charge
     def has_charge(state, weapon: str, ability: str) -> bool:
         return has_weapon_at(state, weapon, ability) or (
-            state.has("Form: Ultimate", player) and has_weapon_at(state, weapon, "Owns"))
+            state.has("Ultimate Form", player) and has_weapon_at(state, weapon, "Owns"))
 
     # Breaking blocks, moving platforms, and the rod jump.
     def has_rod(state):
